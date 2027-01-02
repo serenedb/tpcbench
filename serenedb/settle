@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${ANALYTICSBENCH_DATA_DIR:?ANALYTICSBENCH_DATA_DIR must be the prepared dataset}"
+: "${ANALYTICSBENCH_BENCHMARK:?}"
+: "${PGHOST:=127.0.0.1}"
+: "${PGPORT:=5497}"
+
+columns() {
+    case "$ANALYTICSBENCH_BENCHMARK.$1" in
+        jsonbench.bluesky) echo "j::VARIANT AS j" ;;
+        *) echo "*" ;;
+    esac
+}
+
+shopt -s nullglob
+files=( "$ANALYTICSBENCH_DATA_DIR"/part*/*.parquet )
+(( ${#files[@]} > 0 )) || { echo "no parquet files in $ANALYTICSBENCH_DATA_DIR" >&2; exit 1; }
+tables=$(for f in "${files[@]}"; do basename "$f" .parquet; done | sort -u)
+
+{
+    printf 'VACUUM (FLUSH_TABLE) %s;\n' $tables
+    echo 'SET sdb_compact_target_segments = 8;'
+    printf 'VACUUM (COMPACT_TABLE) %s;\n' $tables
+} | psql -h "$PGHOST" -p "$PGPORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q

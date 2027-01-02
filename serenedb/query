@@ -34,4 +34,4 @@ if [[ -z "$time_ms" ]]; then
     echo "no \\timing output found in psql response" >&2
     exit 1
 fi
-awk -v ms="$time_ms" 'BEGIN { printf "%.3f\n", ms / 1000 }' >&2
+awk -v ms="$time_ms" 'BEGIN { printf "%.6f\n", ms / 1000 }' >&2
